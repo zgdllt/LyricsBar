@@ -1,0 +1,33 @@
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test lyric timing and matching
+        run: xcrun swift test
+      - name: Build and verify Universal app
+        run: Scripts/build.sh
+      - name: Load the bundled playback adapter
+        run: |
+          contents="$PWD/dist/LyricsBar.app/Contents"
+          /usr/bin/perl "$contents/Resources/mediaremote-adapter.pl" \
+            "$contents/Frameworks/MediaRemoteAdapter.framework" get --micros --no-artwork \
+            | python3 -c 'import json, sys; data = json.load(sys.stdin); assert data is None or isinstance(data, dict)'
